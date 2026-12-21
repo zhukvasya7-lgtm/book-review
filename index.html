@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Отзывы на книгу</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 40px auto; padding: 0 16px; background: #f9fafb; color: #111; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px; }
+    input, select, textarea, button { width: 100%; box-sizing: border-box; margin-top: 8px; margin-bottom: 14px; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:disabled { background: #93c5fd; }
+    .stars { color: #f59e0b; font-size: 18px; }
+    .meta { font-size: 13px; color: #6b7280; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Отзывы о книге «Мастер и Маргарита»</h1>
+
+  <div class="card">
+    <h3>Оставить отзыв</h3>
+    <form id="reviewForm">
+      <input type="text" id="author" placeholder="Ваше имя" required maxlength="50" />
+      <select id="rating">
+        <option value="5">★★★★★ — Отлично (5)</option>
+        <option value="4">★★★★☆ — Хорошо (4)</option>
+        <option value="3">★★★☆☆ — Нормально (3)</option>
+        <option value="2">★★☆☆☆ — Слабо (2)</option>
+        <option value="1">★☆☆☆☆ — Плохо (1)</option>
+      </select>
+      <textarea id="text" rows="4" placeholder="Поделитесь впечатлениями о книге..." required maxlength="1000"></textarea>
+      <button type="submit" id="submitBtn">Опубликовать отзыв</button>
+    </form>
+  </div>
+
+  <div id="reviewsList">Загрузка отзывов...</div>
+
+  <script>
+    const listEl = document.getElementById('reviewsList');
+    const formEl = document.getElementById('reviewForm');
+    const btnEl = document.getElementById('submitBtn');
+
+    async function loadReviews() {
+      try {
+        const res = await fetch('/api/reviews');
+        const reviews = await res.json();
+        if (!reviews.length) {
+          listEl.innerHTML = '<p>Пока нет ни одного отзыва. Будьте первым!</p>';
+          return;
+        }
+        listEl.innerHTML = reviews.map(r => `
+          <div class="card">
+            <div class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
+            <div class="meta"><strong>${escapeHtml(r.author)}</strong> • ${new Date(r.date).toLocaleDateString('ru-RU')}</div>
+            <p style="margin:0; white-space: pre-wrap;">${escapeHtml(r.text)}</p>
+          </div>
+        `).join('');
+      } catch (e) {
+        listEl.innerHTML = '<p>Не удалось загрузить отзывы.</p>';
+      }
+    }
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btnEl.disabled = true;
+      btnEl.textContent = 'Сохранение в GitHub...';
+
+      const payload = {
+        author: document.getElementById('author').value.trim(),
+        rating: Number(document.getElementById('rating').value),
+        text: document.getElementById('text').value.trim(),
+      };
+
+      try {
+        const res = await fetch('/api/reviews', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Ошибка сохранения');
+        formEl.reset();
+        await loadReviews();
+      } catch (err) {
+        alert('Ошибка при отправке отзыва');
+      } finally {
+        btnEl.disabled = false;
+        btnEl.textContent = 'Опубликовать отзыв';
+      }
+    });
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    loadReviews();
+  </script>
+</body>
+</html>
